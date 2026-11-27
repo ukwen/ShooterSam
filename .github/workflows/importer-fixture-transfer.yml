@@ -1,0 +1,34 @@
+name: Unreal importer reference transfer
+on:
+  push:
+    branches: [importer-fixture-transfer]
+    paths: ['.github/workflows/importer-fixture-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1623ccdeac924ae0a1ec76289033e9ffa19d9f8a
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Package original project content without executing project code
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p transfer
+          git archive --format=zip --prefix=ShooterSam/ HEAD ShooterSam.uproject Config Content > transfer/ShooterSam-UE5.6-editor.zip
+          git ls-tree -r HEAD -- ShooterSam.uproject Config Content > transfer/source-git-tree.txt
+          (cd transfer && sha256sum ShooterSam-UE5.6-editor.zip > SHA256SUMS)
+          unzip -tq transfer/ShooterSam-UE5.6-editor.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShooterSam-UE5.6-editor
+          path: transfer/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
