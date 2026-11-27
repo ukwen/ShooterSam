@@ -1,0 +1,68 @@
+name: Windows Blender native editor acceptance
+on:
+  push:
+    branches: [importer-fixture-transfer]
+    paths: ['.github/workflows/windows-blender-editor.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1623ccdeac924ae0a1ec76289033e9ffa19d9f8a
+          path: fixture
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ukwen/Blender-UE4-Importer
+          ref: 8d71724f8a00a147d6f469291a2db6044758662c
+          path: importer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: q3k/pyooz
+          ref: fde8c264d0bbcee36d9836cb1895c02861783d4e
+          path: pyooz
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: BLAKE3-team/BLAKE3
+          ref: 282d06646f0f47d90091e3413d0be2ba5bee3b1e
+          path: blake3
+          persist-credentials: false
+      - name: Download official portable Blender 4.2.4
+        shell: cmd
+        run: |
+          curl.exe -fL --retry 2 https://download.blender.org/release/Blender4.2/blender-4.2.4-windows-x64.zip -o blender.zip
+          if errorlevel 1 exit /b 1
+          tar.exe -xf blender.zip
+          if errorlevel 1 exit /b 1
+      - name: Install compiler only if needed
+        shell: bash
+        run: |
+          if [ ! -x /c/msys64/ucrt64/bin/g++.exe ] && [ ! -x /c/msys64/mingw64/bin/g++.exe ]; then
+            /c/msys64/usr/bin/bash.exe -lc 'pacman --noconfirm --needed -S mingw-w64-ucrt-x86_64-gcc'
+          fi
+      - name: Build and run Blender native acceptance
+        shell: cmd
+        run: |
+          set "PATH=C:\msys64\ucrt64\bin;C:\msys64\mingw64\bin;%PATH%"
+          call importer\tools\build_editor_decoder.cmd "%CD%\pyooz" "%CD%\blake3\c" "%CD%\ue_editor_decode.exe"
+          if errorlevel 1 exit /b 1
+          set "UE_EDITOR_PAYLOAD_DECODER=%CD%\ue_editor_decode.exe"
+          set "UE56_EDITOR_PROJECT=%CD%\fixture\ShooterSam.uproject"
+          set "UE56_EDITOR_OUTPUT=%CD%\windows_materials.blend"
+          set "BLENDER=%CD%\blender-4.2.4-windows-x64\blender.exe"
+          "%BLENDER%" -b --factory-startup -t 4 --python-exit-code 1 --python importer\tests\blender_smoke.py
+          if errorlevel 1 exit /b 1
+          "%BLENDER%" -b --factory-startup -t 4 --python-exit-code 1 --python importer\tests\blender_ue56_editor_material.py
+          if errorlevel 1 exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-blender-editor-report
+          path: windows_materials.json
+          if-no-files-found: error
+          retention-days: 1
