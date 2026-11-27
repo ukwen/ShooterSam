@@ -1,0 +1,28 @@
+name: Editor payload decoder source transfer
+on:
+  push:
+    branches: [importer-fixture-transfer]
+    paths: ['.github/workflows/editor-decoder-source.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: q3k/pyooz
+          ref: fde8c264d0bbcee36d9836cb1895c02861783d4e
+          persist-credentials: false
+      - name: Archive source only
+        run: |
+          mkdir -p transfer
+          git archive --format=zip --prefix=pyooz/ HEAD > transfer/pyooz-source.zip
+          git ls-tree -r HEAD > transfer/tree.txt
+          (cd transfer && sha256sum pyooz-source.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-decoder-source
+          path: transfer/
+          retention-days: 1
