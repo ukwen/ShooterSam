@@ -1,0 +1,58 @@
+name: Windows editor payload decoder acceptance
+on:
+  push:
+    branches: [importer-fixture-transfer]
+    paths: ['.github/workflows/windows-editor-decoder.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1623ccdeac924ae0a1ec76289033e9ffa19d9f8a
+          path: fixture
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ukwen/Blender-UE4-Importer
+          ref: 8058ed7f6e00918fccde025cc5539d7fd7be803b
+          path: importer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: q3k/pyooz
+          ref: fde8c264d0bbcee36d9836cb1895c02861783d4e
+          path: pyooz
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: BLAKE3-team/BLAKE3
+          ref: 282d06646f0f47d90091e3413d0be2ba5bee3b1e
+          path: blake3
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install compiler only if needed
+        shell: bash
+        run: |
+          if [ ! -x /c/msys64/ucrt64/bin/g++.exe ] && [ ! -x /c/msys64/mingw64/bin/g++.exe ]; then
+            /c/msys64/usr/bin/bash.exe -lc 'pacman --noconfirm --needed -S mingw-w64-ucrt-x86_64-gcc'
+          fi
+      - name: Build with CMD and verify original bytes
+        shell: cmd
+        run: |
+          set "PATH=C:\msys64\ucrt64\bin;C:\msys64\mingw64\bin;%PATH%"
+          call importer\tools\build_editor_decoder.cmd "%CD%\pyooz" "%CD%\blake3\c" "%CD%\ue_editor_decode.exe"
+          if errorlevel 1 exit /b 1
+          python importer\tools\verify_editor_decoder.py fixture\ShooterSam.uproject ue_editor_decode.exe --report windows-decoder-report.json
+          if errorlevel 1 exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-decoder-report
+          path: windows-decoder-report.json
+          if-no-files-found: error
+          retention-days: 1
