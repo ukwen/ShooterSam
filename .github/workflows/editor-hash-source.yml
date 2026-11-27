@@ -1,0 +1,26 @@
+name: BLAKE3 source transfer
+on:
+  push:
+    branches: [importer-fixture-transfer]
+    paths: ['.github/workflows/editor-hash-source.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: BLAKE3-team/BLAKE3
+          ref: 282d06646f0f47d90091e3413d0be2ba5bee3b1e
+          persist-credentials: false
+      - run: |
+          mkdir -p transfer
+          git archive --format=zip --prefix=blake3/ HEAD c LICENSE_A2 LICENSE_CC0 > transfer/blake3-source.zip
+          (cd transfer && sha256sum blake3-source.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-hash-source
+          path: transfer/
+          retention-days: 1
