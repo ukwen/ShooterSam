@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ukwen/Blender-UE4-Importer
-          ref: 8d71724f8a00a147d6f469291a2db6044758662c
+          ref: b3d979efca3e32a26cfd07fbc874240cd88a511b
           path: importer
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -60,9 +60,24 @@ jobs:
           if errorlevel 1 exit /b 1
           "%BLENDER%" -b --factory-startup -t 4 --python-exit-code 1 --python importer\tests\blender_ue56_editor_material.py
           if errorlevel 1 exit /b 1
+      - name: Install development archive and run native operator
+        shell: cmd
+        run: |
+          set "PATH=C:\msys64\ucrt64\bin;C:\msys64\mingw64\bin;%PATH%"
+          git -C importer archive --format=zip --prefix=ue_importer_dev/ -o "%CD%\importer-dev.zip" HEAD
+          if errorlevel 1 exit /b 1
+          set "BLENDER_USER_RESOURCES=%CD%\isolated_blender_user"
+          set "UE_IMPORTER_ARCHIVE=%CD%\importer-dev.zip"
+          set "UE56_EDITOR_PROJECT=%CD%\fixture\ShooterSam.uproject"
+          set "UE_EDITOR_PAYLOAD_DECODER=%CD%\ue_editor_decode.exe"
+          set "UE56_EDITOR_OUTPUT=%CD%\windows_install.blend"
+          "%CD%\blender-4.2.4-windows-x64\blender.exe" -b --factory-startup -t 4 --python-exit-code 1 --python importer\tests\blender_install_archive.py
+          if errorlevel 1 exit /b 1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-blender-editor-report
-          path: windows_materials.json
+          path: |
+            windows_materials.json
+            windows_install.json
           if-no-files-found: error
           retention-days: 1
